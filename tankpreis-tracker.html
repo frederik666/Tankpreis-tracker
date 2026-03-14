@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f0f1a">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Tankpreis Tracker</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛽</text></svg>">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-adapter-date-fns/3.0.0/chartjs-adapter-date-fns.bundle.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;width:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;background:#0f0f1a;color:#e0e0e0}
+::-webkit-scrollbar{display:none}
+button{font-family:inherit;cursor:pointer}
+input{font-family:inherit}
+
+#app{display:flex;flex-direction:column;height:100%;max-width:480px;margin:0 auto;background:linear-gradient(180deg,#0f0f1a,#1a1a2e 50%,#16213e)}
+
+.hdr{display:flex;justify-content:space-between;align-items:center;padding:16px 16px 8px;background:rgba(15,15,26,.95);position:sticky;top:0;z-index:10;backdrop-filter:blur(10px)}
+.hdr-left{display:flex;align-items:center;gap:8px}
+.hdr-left span:first-child{font-size:22px}
+.hdr-left span:last-child{font-size:18px;font-weight:700}
+.hdr-right{display:flex;align-items:center;gap:8px}
+.badge{background:#fdcb6e;color:#1a1a2e;font-size:9px;font-weight:800;padding:2px 6px;border-radius:4px;letter-spacing:1px}
+.upd-time{font-size:11px;color:#888}
+
+.fuel-row{display:flex;gap:6px;padding:8px 16px;background:rgba(15,15,26,.7)}
+.fuel-btn{flex:1;padding:8px 4px;border:1px solid #2a2a3e;border-radius:8px;background:transparent;color:#888;font-size:12px;font-weight:600}
+.fuel-btn.act{background:rgba(9,132,227,.2);border-color:#0984e3;color:#0984e3}
+
+.content{flex:1;overflow-y:auto;padding-bottom:72px}
+
+.cards{display:flex;gap:6px;overflow-x:auto;padding:12px 12px 8px;scrollbar-width:none}
+.card{min-width:130px;background:rgba(42,42,62,.5);border-radius:10px;padding:10px 10px 8px;flex-shrink:0}
+.card-hdr{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.card-brand{font-size:11px;font-weight:600;color:#bbb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-price{font-size:20px;font-weight:800;color:#fff}
+.card-stats{display:flex;gap:4px;margin-top:4px;font-size:9px;flex-wrap:wrap}
+.s-min{color:#00b894}.s-avg{color:#888}.s-max{color:#e84393}
+
+.chart-wrap{background:rgba(42,42,62,.3);border-radius:12px;padding:12px 8px 8px;margin:0 12px}
+.chart-title{font-size:12px;font-weight:600;color:#999;margin-bottom:8px;padding-left:4px}
+.chart-box{position:relative;width:100%;height:270px}
+
+.slider-wrap{padding:12px 20px 4px}
+.slider-label{font-size:12px;font-weight:600;color:#999;text-align:center;margin-bottom:6px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;background:#2a2a3e;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#0984e3;border:2px solid #fff;cursor:pointer}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#0984e3;border:2px solid #fff;cursor:pointer}
+.slider-marks{display:flex;justify-content:space-between;font-size:9px;color:#555;padding:2px 4px 0}
+
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:8px 12px 0}
+.leg-item{display:flex;align-items:center;gap:4px}
+.leg-dot{width:6px;height:6px;border-radius:50%}
+.leg-txt{font-size:10px;color:#888}
+
+.sec-title{font-size:14px;font-weight:700;color:#ccc;margin-bottom:12px;letter-spacing:.3px}
+.st-card{background:rgba(42,42,62,.5);border-radius:10px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:flex-start}
+.st-name{font-size:14px;font-weight:700;color:#fff}
+.st-addr{font-size:11px;color:#888;margin-top:2px}
+.st-prices{font-size:11px;color:#0984e3;margin-top:6px}
+.rm-btn{background:rgba(232,67,147,.15);border:none;color:#e84393;width:28px;height:28px;border-radius:8px;font-size:14px;display:flex;align-items:center;justify-content:center}
+
+.search-bar{display:flex;gap:8px;margin-bottom:8px}
+.search-bar input{flex:1;background:rgba(42,42,62,.8);border:1px solid #2a2a3e;border-radius:10px;padding:10px 14px;color:#fff;font-size:14px;outline:none}
+.search-bar button{background:#0984e3;border:none;border-radius:10px;width:44px;color:#fff;font-size:18px}
+.res-item{background:rgba(42,42,62,.4);border-radius:8px;padding:10px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.res-name{font-size:13px;font-weight:600;color:#fff}
+.res-addr{font-size:11px;color:#888;margin-top:2px}
+.res-prices{font-size:11px;color:#0984e3;margin-top:4px}
+.add-btn{background:#00b894;border:none;border-radius:8px;width:32px;height:32px;color:#fff;font-size:18px;font-weight:700}
+
+.demo-box{background:rgba(253,203,110,.1);border:1px solid rgba(253,203,110,.25);border-radius:12px;padding:14px;margin-top:16px}
+.demo-box b{font-size:13px;color:#fdcb6e;display:block;margin-bottom:6px}
+.demo-box p{font-size:12px;color:#bbb;line-height:1.5}
+
+.set-grp{background:rgba(42,42,62,.4);border-radius:12px;padding:14px;margin-bottom:12px}
+.set-lbl{font-size:13px;font-weight:700;color:#ccc;margin-bottom:4px}
+.set-help{font-size:11px;color:#666;margin-bottom:8px;line-height:1.4}
+.set-help a{color:#0984e3}
+.set-input{width:100%;background:rgba(15,15,26,.6);border:1px solid #2a2a3e;border-radius:8px;padding:10px 12px;color:#fff;font-size:13px;outline:none;box-sizing:border-box}
+.mode-row{display:flex;gap:8px;margin-top:8px}
+.mode-btn{flex:1;padding:10px 8px;border:1px solid #2a2a3e;border-radius:8px;background:transparent;color:#888;font-size:13px;font-weight:600}
+.mode-btn.act{background:rgba(9,132,227,.2);border-color:#0984e3;color:#0984e3}
+.danger-btn{background:rgba(232,67,147,.15);border:1px solid rgba(232,67,147,.3);border-radius:8px;padding:10px 16px;color:#e84393;font-size:13px;font-weight:600;width:100%;cursor:pointer}
+.info-box{background:rgba(42,42,62,.3);border-radius:12px;padding:14px;margin-top:8px}
+.info-box b{font-size:13px;color:#ccc;display:block;margin-bottom:8px}
+.info-box p{font-size:12px;color:#888;line-height:1.6;margin-bottom:8px}
+
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;background:rgba(15,15,26,.95);backdrop-filter:blur(20px);border-top:1px solid #2a2a3e;padding:6px 0 max(8px,env(safe-area-inset-bottom));z-index:20}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border:none;background:transparent;color:#555}
+.nav-btn.act{color:#0984e3}
+.nav-btn span:first-child{font-size:20px}
+.nav-btn span:last-child{font-size:10px;font-weight:600}
+
+.view{display:none}.view.active{display:block}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="hdr">
+    <div class="hdr-left"><span>⛽</span><span>Tankpreis Tracker</span></div>
+    <div class="hdr-right"><span class="badge" id="demoBadge">DEMO</span><span class="upd-time" id="updTime"></span></div>
+  </div>
+  <div class="fuel-row">
+    <button class="fuel-btn act" data-fuel="e5">Super E5</button>
+    <button class="fuel-btn" data-fuel="e10">Super E10</button>
+    <button class="fuel-btn" data-fuel="diesel">Diesel</button>
+  </div>
+  <div class="content">
+    <div class="view active" id="viewChart">
+      <div class="cards" id="priceCards"></div>
+      <div class="chart-wrap">
+        <div class="chart-title" id="chartTitle">Preisverlauf — Super E5</div>
+        <div class="chart-box"><canvas id="chart"></canvas></div>
+      </div>
+      <div class="slider-wrap">
+        <div class="slider-label" id="sliderLabel">Zeitraum: 1T</div>
+        <input type="range" id="timeSlider" min="0" max="12" value="4">
+        <div class="slider-marks"><span>1h</span><span>1T</span><span>1W</span><span>1M</span><span>6M</span><span>2J</span></div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="view" id="viewStations">
+      <div style="padding:16px">
+        <div class="sec-title" id="stCount">Beobachtete Tankstellen (0/5)</div>
+        <div id="stList"></div>
+        <div id="searchSection" style="display:none;margin-top:20px">
+          <div class="sec-title">Tankstelle hinzufügen</div>
+          <div class="search-bar">
+            <input id="searchInput" placeholder="PLZ oder Ort eingeben...">
+            <button id="searchBtn">🔍</button>
+          </div>
+          <div id="searchResults"></div>
+        </div>
+        <div class="demo-box" id="demoNotice">
+          <b>📋 Demo-Modus aktiv</b>
+          <p>Du siehst simulierte Daten für 5 Münchner Tankstellen. Um echte Preise zu tracken, gehe zu Einstellungen und hinterlege deinen kostenlosen Tankerkönig API-Schlüssel.</p>
+        </div>
+      </div>
+    </div>
+    <div class="view" id="viewSettings">
+      <div style="padding:16px">
+        <div class="sec-title">Einstellungen</div>
+        <div class="set-grp">
+          <div class="set-lbl">Tankerkönig API-Schlüssel</div>
+          <div class="set-help">Kostenlos registrieren auf<br><a href="https://creativecommons.tankerkoenig.de" target="_blank">creativecommons.tankerkoenig.de</a></div>
+          <input class="set-input" id="apiKeyInput" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+        </div>
+        <div class="set-grp">
+          <div class="set-lbl">Modus</div>
+          <div class="mode-row">
+            <button class="mode-btn act" id="btnDemo">Demo-Daten</button>
+            <button class="mode-btn" id="btnLive">Live-Daten</button>
+          </div>
+        </div>
+        <div class="set-grp">
+          <div class="set-lbl">Daten zurücksetzen</div>
+          <button class="danger-btn" id="btnReset">Alle Daten löschen</button>
+        </div>
+        <div class="info-box">
+          <b>ℹ️ So funktioniert's</b>
+          <p>Diese App nutzt die Tankerkönig-API der Markttransparenzstelle für Kraftstoffe.</p>
+          <p>• Preise alle 5 Min. aktualisiert<br>• Bis zu 5 Tankstellen gleichzeitig<br>• Verlauf von 1 Stunde bis 2 Jahre<br>• Daten lokal im Browser gespeichert</p>
+          <p>Für den Startbildschirm:<br>Chrome → ⋮ → "Zum Startbildschirm hinzufügen"</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="nav">
+    <button class="nav-btn act" data-view="viewChart"><span>📊</span><span>Verlauf</span></button>
+    <button class="nav-btn" data-view="viewStations"><span>⛽</span><span>Stationen</span></button>
+    <button class="nav-btn" data-view="viewSettings"><span>⚙️</span><span>Einstellungen</span></button>
+  </div>
+</div>
+<script>
+var COLORS=["#e84393","#00b894","#fdcb6e","#0984e3","#6c5ce7"];
+var FUELS=[{key:"e5",label:"Super E5"},{key:"e10",label:"Super E10"},{key:"diesel",label:"Diesel"}];
+var RANGES=[{l:"1h",h:1},{l:"3h",h:3},{l:"6h",h:6},{l:"12h",h:12},{l:"1T",h:24},{l:"3T",h:72},{l:"1W",h:168},{l:"2W",h:336},{l:"1M",h:730},{l:"3M",h:2190},{l:"6M",h:4380},{l:"1J",h:8760},{l:"2J",h:17520}];
+var DEMO_STATIONS=[
+  {id:"demo-1",name:"ARAL Hauptstraße",brand:"Aral",address:"Hauptstr. 42, 80331 München"},
+  {id:"demo-2",name:"Shell Schillerplatz",brand:"Shell",address:"Schillerstr. 15, 80336 München"},
+  {id:"demo-3",name:"ESSO Leopoldstr.",brand:"Esso",address:"Leopoldstr. 77, 80802 München"},
+  {id:"demo-4",name:"JET Candidplatz",brand:"JET",address:"Candidstr. 8, 81543 München"},
+  {id:"demo-5",name:"TotalEnergies Pasing",brand:"TotalEnergies",address:"Bodenseestr. 2, 81241 München"}
+];
+
+var state={stations:[],prices:{},fuel:"e5",rangeIdx:4,apiKey:"",demo:true};
+var myChart=null;
+var fetchInterval=null;
+
+function save(){try{localStorage.setItem("tp2",JSON.stringify(state))}catch(e){}}
+function load(){try{var s=localStorage.getItem("tp2");if(s)state=JSON.parse(s)}catch(e){}}
+function fmtP(v){return v==null?"–":v.toFixed(3).replace(".",",")+"\u2009€"}
+
+function genDemo(idx,days){
+  days=days||730;var data=[],now=Date.now();
+  var bE5=1.65+idx*.03,bE10=1.59+idx*.03,bD=1.45+idx*.02;
+  for(var d=days;d>=0;d--){
+    var rpd=d<7?8:d<30?4:d<180?2:1;
+    for(var r=0;r<rpd;r++){
+      var t=now-d*864e5+r*(864e5/rpd),hr=new Date(t).getHours();
+      var wd=new Date(t).getDay();
+      var v=Math.sin((hr-6)*Math.PI/12)*.04+((wd===0||wd===6)?.02:0)+Math.sin(d/365*2*Math.PI)*.08+(Math.random()-.5)*.03+(days-d)/days*.1-.05;
+      data.push({t:t,e5:+(bE5+v).toFixed(3),e10:+(bE10+v-.02).toFixed(3),diesel:+(bD+v+.01).toFixed(3)});
+    }
+  }
+  return data;
+}
+
+function initDemo(){
+  state.stations=DEMO_STATIONS.slice();
+  state.prices={};
+  DEMO_STATIONS.forEach(function(s,i){state.prices[s.id]=genDemo(i)});
+  state.demo=true;
+  save();
+}
+
+function renderCards(){
+  var el=document.getElementById("priceCards");
+  var html="";
+  state.stations.forEach(function(st,i){
+    var h=state.prices[st.id]||[];
+    var cur=h.length?h[h.length-1]:null;
+    var rh=RANGES[state.rangeIdx].h,cutoff=Date.now()-rh*36e5;
+    var filtered=[];
+    h.forEach(function(p){if(p.t>=cutoff&&p[state.fuel]!=null)filtered.push(p[state.fuel])});
+    var mn=filtered.length?Math.min.apply(null,filtered):null;
+    var mx=filtered.length?Math.max.apply(null,filtered):null;
+    var avg=filtered.length?(filtered.reduce(function(a,b){return a+b},0)/filtered.length):null;
+    html+='<div class="card" style="border-left:3px solid '+COLORS[i]+'">';
+    html+='<div class="card-hdr"><span class="dot" style="background:'+COLORS[i]+'"></span><span class="card-brand">'+st.brand+'</span></div>';
+    html+='<div class="card-price">'+(cur?fmtP(cur[state.fuel]):"–")+'</div>';
+    if(mn!=null) html+='<div class="card-stats"><span class="s-min">↓'+fmtP(mn)+'</span><span class="s-avg">⌀'+fmtP(avg)+'</span><span class="s-max">↑'+fmtP(mx)+'</span></div>';
+    html+='</div>';
+  });
+  el.innerHTML=html;
+}
+
+function renderChart(){
+  var rh=RANGES[state.rangeIdx].h,cutoff=Date.now()-rh*36e5;
+  var datasets=[];
+  state.stations.forEach(function(st,i){
+    var pts=[];
+    (state.prices[st.id]||[]).forEach(function(p){
+      if(p.t>=cutoff) pts.push({x:p.t,y:p[state.fuel]});
+    });
+    if(pts.length>500){var step=Math.ceil(pts.length/500);pts=pts.filter(function(_,j){return j%step===0})}
+    datasets.push({label:st.brand,data:pts,borderColor:COLORS[i],backgroundColor:COLORS[i]+"33",borderWidth:2,pointRadius:0,pointHitRadius:8,tension:.3,fill:false});
+  });
+
+  var canvas=document.getElementById("chart");
+  if(myChart){myChart.destroy();myChart=null}
+
+  myChart=new Chart(canvas,{
+    type:"line",
+    data:{datasets:datasets},
+    options:{
+      responsive:true,maintainAspectRatio:false,animation:{duration:300},
+      interaction:{mode:"index",intersect:false},
+      scales:{
+        x:{type:"time",time:{tooltipFormat:"dd.MM.yyyy HH:mm",displayFormats:{hour:"HH:mm",day:"dd.MM",week:"dd.MM",month:"MMM yy",year:"yyyy"}},
+          ticks:{color:"#666",font:{size:10},maxTicksLimit:6},grid:{color:"#2a2a3e"}},
+        y:{ticks:{color:"#666",font:{size:10},callback:function(v){return v.toFixed(2)}},grid:{color:"#2a2a3e"}}
+      },
+      plugins:{
+        legend:{display:false},
+        tooltip:{backgroundColor:"rgba(26,26,46,.95)",titleColor:"#e0e0e0",bodyColor:"#e0e0e0",borderColor:"#2a2a3e",borderWidth:1,
+          callbacks:{label:function(ctx){return ctx.dataset.label+": "+fmtP(ctx.parsed.y)}}}
+      }
+    }
+  });
+  document.getElementById("chartTitle").textContent="Preisverlauf — "+FUELS.filter(function(f){return f.key===state.fuel})[0].label;
+}
+
+function renderLegend(){
+  var html="";
+  state.stations.forEach(function(st,i){
+    html+='<div class="leg-item"><span class="leg-dot" style="background:'+COLORS[i]+'"></span><span class="leg-txt">'+st.name+'</span></div>';
+  });
+  document.getElementById("legend").innerHTML=html;
+}
+
+function renderStations(){
+  document.getElementById("stCount").textContent="Beobachtete Tankstellen ("+state.stations.length+"/5)";
+  var html="";
+  state.stations.forEach(function(st,i){
+    var h=state.prices[st.id]||[];var cur=h.length?h[h.length-1]:null;
+    html+='<div class="st-card" style="border-left:3px solid '+COLORS[i]+'">';
+    html+='<div style="flex:1"><div class="st-name">'+st.name+'</div><div class="st-addr">'+st.address+'</div>';
+    if(cur) html+='<div class="st-prices">E5: '+fmtP(cur.e5)+'  E10: '+fmtP(cur.e10)+'  Diesel: '+fmtP(cur.diesel)+'</div>';
+    html+='</div><button class="rm-btn" onclick="removeSt(\''+st.id+'\')">✕</button></div>';
+  });
+  document.getElementById("stList").innerHTML=html;
+  document.getElementById("searchSection").style.display=(state.apiKey&&state.stations.length<5)?"block":"none";
+  document.getElementById("demoNotice").style.display=(state.demo&&!state.apiKey)?"block":"none";
+}
+
+function removeSt(id){
+  state.stations=state.stations.filter(function(s){return s.id!==id});
+  delete state.prices[id];
+  save();renderAll();
+}
+
+function renderSettings(){
+  document.getElementById("apiKeyInput").value=state.apiKey;
+  document.getElementById("btnDemo").className="mode-btn"+(state.demo?" act":"");
+  document.getElementById("btnLive").className="mode-btn"+(!state.demo?" act":"");
+  document.getElementById("btnLive").style.opacity=state.apiKey?"1":"0.4";
+  document.getElementById("demoBadge").style.display=state.demo?"inline":"none";
+}
+
+function renderAll(){renderCards();renderChart();renderLegend();renderStations();renderSettings();document.getElementById("sliderLabel").textContent="Zeitraum: "+RANGES[state.rangeIdx].l}
+
+async function fetchPrices(){
+  if(state.demo||!state.apiKey||!state.stations.length) return;
+  try{
+    var ids=state.stations.map(function(s){return s.id}).join(",");
+    var r=await fetch("https://creativecommons.tankerkoenig.de/json/prices.php?ids="+ids+"&apikey="+state.apiKey);
+    var d=await r.json();
+    if(d.ok){
+      var now=Date.now();
+      Object.keys(d.prices).forEach(function(id){
+        var p=d.prices[id];
+        if(p.status==="open"){
+          if(!state.prices[id])state.prices[id]=[];
+          state.prices[id].push({t:now,e5:p.e5,e10:p.e10,diesel:p.diesel});
+        }
+      });
+      save();renderAll();
+      document.getElementById("updTime").textContent=new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
+    }
+  }catch(e){console.error(e)}
+}
+
+async function doSearch(){
+  var q=document.getElementById("searchInput").value.trim();
+  if(!q||!state.apiKey) return;
+  document.getElementById("searchBtn").textContent="...";
+  try{
+    var geoR=await fetch("https://nominatim.openstreetmap.org/search?q="+encodeURIComponent(q)+"&format=json&countrycodes=de&limit=1");
+    var geo=await geoR.json();
+    var lat=48.137,lng=11.576;
+    if(geo.length){lat=parseFloat(geo[0].lat);lng=parseFloat(geo[0].lon)}
+    var r=await fetch("https://creativecommons.tankerkoenig.de/json/list.php?lat="+lat+"&lng="+lng+"&rad=10&sort=dist&type=all&apikey="+state.apiKey);
+    var d=await r.json();
+    if(d.ok){
+      var html="";
+      (d.stations||[]).slice(0,10).forEach(function(s){
+        var exists=state.stations.some(function(x){return x.id===s.id});
+        html+='<div class="res-item"><div><div class="res-name">'+s.brand+' — '+s.name+'</div>';
+        html+='<div class="res-addr">'+s.street+' '+s.houseNumber+', '+s.postCode+' '+s.place+'</div>';
+        html+='<div class="res-prices">E5: '+fmtP(s.e5)+' | E10: '+fmtP(s.e10)+' | Diesel: '+fmtP(s.diesel)+'</div></div>';
+        html+='<button class="add-btn" '+(state.stations.length>=5||exists?"disabled":"")+' onclick=\'addStation('+JSON.stringify({id:s.id,name:s.name,brand:s.brand,street:s.street,houseNumber:s.houseNumber,postCode:s.postCode,place:s.place,lat:s.lat,lng:s.lng}).replace(/'/g,"&#39;")+")'>+</button></div>";
+      });
+      document.getElementById("searchResults").innerHTML=html;
+    }
+  }catch(e){console.error(e)}
+  document.getElementById("searchBtn").textContent="🔍";
+}
+
+function addStation(s){
+  if(state.stations.length>=5||state.stations.some(function(x){return x.id===s.id})) return;
+  state.stations.push({id:s.id,name:s.name,brand:s.brand,address:s.street+" "+s.houseNumber+", "+s.postCode+" "+s.place,lat:s.lat,lng:s.lng});
+  save();renderAll();
+}
+
+// Events
+document.querySelectorAll(".fuel-btn").forEach(function(btn){
+  btn.addEventListener("click",function(){
+    document.querySelectorAll(".fuel-btn").forEach(function(b){b.classList.remove("act")});
+    btn.classList.add("act");
+    state.fuel=btn.getAttribute("data-fuel");save();renderCards();renderChart();
+  });
+});
+
+document.querySelectorAll(".nav-btn").forEach(function(btn){
+  btn.addEventListener("click",function(){
+    document.querySelectorAll(".nav-btn").forEach(function(b){b.classList.remove("act")});
+    btn.classList.add("act");
+    document.querySelectorAll(".view").forEach(function(v){v.classList.remove("active")});
+    document.getElementById(btn.getAttribute("data-view")).classList.add("active");
+  });
+});
+
+document.getElementById("timeSlider").addEventListener("input",function(e){
+  state.rangeIdx=parseInt(e.target.value);
+  document.getElementById("sliderLabel").textContent="Zeitraum: "+RANGES[state.rangeIdx].l;
+  save();renderCards();renderChart();
+});
+
+document.getElementById("apiKeyInput").addEventListener("input",function(e){
+  state.apiKey=e.target.value.trim();save();renderSettings();
+});
+
+document.getElementById("btnDemo").addEventListener("click",function(){
+  state.demo=true;
+  if(!state.stations.length) initDemo();
+  save();renderAll();startFetching();
+});
+
+document.getElementById("btnLive").addEventListener("click",function(){
+  if(!state.apiKey) return;
+  state.demo=false;
+  // Demo-Stationen entfernen (haben keine echten IDs)
+  state.stations=state.stations.filter(function(s){return s.id.indexOf("demo")!==0});
+  var keysToRemove=Object.keys(state.prices).filter(function(k){return k.indexOf("demo")===0});
+  keysToRemove.forEach(function(k){delete state.prices[k]});
+  save();renderAll();startFetching();
+});
+
+document.getElementById("btnReset").addEventListener("click",function(){
+  if(confirm("Alle gespeicherten Preisdaten löschen?")){
+    state={stations:[],prices:{},fuel:"e5",rangeIdx:4,apiKey:"",demo:true};
+    localStorage.removeItem("tp2");
+    initDemo();renderAll();
+  }
+});
+
+document.getElementById("searchBtn").addEventListener("click",doSearch);
+document.getElementById("searchInput").addEventListener("keydown",function(e){if(e.key==="Enter")doSearch()});
+
+function startFetching(){
+  if(fetchInterval)clearInterval(fetchInterval);
+  if(!state.demo&&state.apiKey){fetchPrices();fetchInterval=setInterval(fetchPrices,3e5)}
+}
+
+// Init
+load();
+if(state.demo&&!state.stations.length) initDemo();
+renderAll();
+startFetching();
+</script>
+</body>
+</html>

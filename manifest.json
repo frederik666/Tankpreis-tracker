@@ -1,0 +1,18 @@
+{
+  "name": "Tankpreis Tracker",
+  "short_name": "Tankpreis",
+  "description": "Live Spritpreise tracken und vergleichen",
+  "start_url": "./tankpreis-tracker.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f0f1a",
+  "theme_color": "#0f0f1a",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230f0f1a'/><text x='50' y='50' dominant-baseline='central' text-anchor='middle' font-size='60'>⛽</text></svg>",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
